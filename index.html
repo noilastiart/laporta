@@ -1320,6 +1320,14 @@
   .plan-ground { position:absolute; z-index:5; top:1px; bottom:1px; box-sizing:border-box; border:1px dashed #d9a44188; background:#d9a4410f; border-radius:3px; pointer-events:none; display:none; }
   body.plan-mode .plan-ground { display:flex; align-items:center; }
   .plan-ground .plan-add { pointer-events:auto; margin-left:3px; width:18px; height:18px; padding:0; line-height:16px; text-align:center; border-radius:9px; border:1px solid var(--amber); background:#232c38; color:var(--amber); font-size:13px; font-weight:700; cursor:pointer; }
+  /* Stacked events get a thin sub-row each, so their controls shrink to fit. */
+  .plan-ground.sub .plan-add { width:15px; height:15px; line-height:13px; font-size:12px; flex:none; }
+  .plan-region.sub { border-width:1px; }
+  .plan-region.sub .plan-label { line-height:11px; bottom:0; border-radius:0; }
+  .plan-region.sub .plan-x { width:12px; height:12px; line-height:10px; font-size:10px; }
+  .plan-region.narrow { overflow:visible; }
+  .plan-region.narrow .plan-label { left:50%; transform:translateX(-50%); max-width:none; padding:0 3px; z-index:2; }
+  .plan-region.narrow .plan-x { right:-15px; }
   #planModeBtn.on { background:var(--amber) !important; color:#141a21 !important; border-color:var(--amber) !important; }
   .plan-hint { display:none; font-size:12px; color:var(--amber); margin:0 0 10px 0; }
   body.plan-mode .plan-hint { display:block; }
@@ -1357,7 +1365,7 @@
 </div>
 
 <div class="day-tabs no-print-hide" id="dayTabs"></div>
-<div class="plan-hint no-print-hide" data-i18n="plan_hint">Plan setup: on any Setup or Flip row, press + to plan when your crew will really build it, then drag the amber bar or its ends. The paper (BEO) time never changes. Saved in this browser only.</div>
+<div class="plan-hint no-print-hide" data-i18n="plan_hint">Plan setup: press + on any event to plan when your crew will really build it, then drag the amber bar or its ends. The paper (BEO) time never changes. Saved in this browser only.</div>
 
 <div class="month-view" id="monthViewContainer" style="display:none;"></div>
 
@@ -1907,7 +1915,7 @@ const I18N = {
     layer_notes: "Notes",
     layer_plan: "Crew plan",
     plan_mode_btn: "Plan setup",
-    plan_hint: "Plan setup: on any Setup or Flip row, press + to plan when your crew will really build it, then drag the amber bar or its ends. The paper (BEO) time never changes. Saved in this browser only.",
+    plan_hint: "Plan setup: press + on any event to plan when your crew will really build it, then drag the amber bar or its ends. The paper (BEO) time never changes. Saved in this browser only.",
     plan_label: "Plan",
     plan_stale_label: "Plan (older BEO)",
     plan_ground_tip: "Free to plan: {a} to {b}",
@@ -2027,7 +2035,7 @@ const I18N = {
     layer_notes: "Notas",
     layer_plan: "Plan del equipo",
     plan_mode_btn: "Planificar montaje",
-    plan_hint: "Planificar montaje: en cualquier fila de Montaje o Cambio, pulse + para planificar cuándo lo montará realmente el equipo y arrastre la barra ámbar o sus extremos. La hora de la BEO nunca cambia. Se guarda solo en este navegador.",
+    plan_hint: "Planificar montaje: pulse + en cualquier evento para planificar cuándo lo montará realmente el equipo y arrastre la barra ámbar o sus extremos. La hora de la BEO nunca cambia. Se guarda solo en este navegador.",
     plan_label: "Plan",
     plan_stale_label: "Plan (BEO anterior)",
     plan_ground_tip: "Disponible para planificar: {a} a {b}",
@@ -3371,7 +3379,14 @@ const PLAN_KEY = 'ncompass_setup_plans_v1';
 let PLANS = {};
 try { PLANS = JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') || {}; } catch (e) { PLANS = {}; }
 function savePlans() { try { localStorage.setItem(PLAN_KEY, JSON.stringify(PLANS)); } catch (e) {} }
-function isPlannable(ev) { return ev.liveStart != null && ev.liveEnd != null && /set[- ]?up|flip/i.test(ev.label || ''); }
+function isPlannable(ev) { return ev.liveStart != null && ev.liveEnd != null; }
+// Where a new bar first lands: a Setup/Flip row starts on its own booked window; any other event gets the
+// hour before it, or its own first hour when the room is not free beforehand.
+function planDefault(ev, lo) {
+  if (/set[- ]?up|flip/i.test(ev.label || '')) return { s: ev.liveStart, e: ev.liveEnd };
+  if (ev.liveStart - lo >= 15) return { s: Math.max(lo, ev.liveStart - 60), e: ev.liveStart };
+  return { s: ev.liveStart, e: Math.min(ev.liveStart + 60, ev.liveEnd) };
+}
 function planKey(date, roomName, ev) { return [date, roomName, ev.beoNumber, ev.label].join('|'); }
 function planSig(ev) {
   const s = [ev.liveStart, ev.liveEnd, ev.gtd, ev.set, ev.setupNotes].join('~'); let h = 2166136261;
@@ -3385,7 +3400,9 @@ function planGround(room, ev) {
   return lo;
 }
 function planLabelText(p, stale) { return (stale ? t('plan_stale_label') : t('plan_label')) + ' ' + fmtTime(p.s) + ' – ' + fmtTime(p.e); }
-function addPlanLayer(track, room, day) {
+// pos: event -> {top,height} when the room's events are stacked, so each one's + and bar sit on its own sub-row.
+function addPlanLayer(track, room, day, pos) {
+  const place = (el, ev) => { const q = pos && pos.get(ev); if (q) { el.style.top = q.top + 'px'; el.style.height = q.height + 'px'; el.style.bottom = 'auto'; el.classList.add('sub'); } };
   room.events.forEach(ev => {
     if (!isPlannable(ev)) return;
     const key = planKey(day.date, room.name, ev), p = PLANS[key];
@@ -3396,9 +3413,10 @@ function addPlanLayer(track, room, day) {
       g.className = 'plan-ground no-print-hide';
       g.style.left = pct(lo) + '%'; g.style.width = Math.max(pct(hi) - pct(lo), 0.3) + '%';
       g.title = t('plan_ground_tip', { a: fmtTime(lo), b: fmtTime(hi) });
+      place(g, ev);
       const b = document.createElement('button');
       b.className = 'plan-add'; b.textContent = '+'; b.title = t('plan_add_tip');
-      b.addEventListener('click', e => { e.stopPropagation(); PLANS[key] = { s: ev.liveStart, e: ev.liveEnd, sig: planSig(ev) }; savePlans(); renderRooms(); });
+      b.addEventListener('click', e => { e.stopPropagation(); PLANS[key] = { ...planDefault(ev, lo), sig: planSig(ev) }; savePlans(); renderRooms(); });
       g.appendChild(b); track.appendChild(g); return;
     }
     const stale = p.sig !== planSig(ev);
@@ -3408,6 +3426,10 @@ function addPlanLayer(track, room, day) {
     const paint = () => {
       r.style.left = pct(p.s) + '%'; r.style.width = Math.max(pct(p.e) - pct(p.s), 0.3) + '%';
       lab.textContent = planLabelText(p, stale);
+      // A short bar can't hold the full wording, so it shows just the times (6a–7:30a); the tooltip has the rest.
+      const narrow = (p.e - p.s) * PX_PER_MIN < 150;
+      r.classList.toggle('narrow', narrow);
+      if (narrow) { const c = m => fmtTime(m).replace(':00', '').replace(/\s*([AP])\.?M\.?$/i, (x, l) => l.toLowerCase()); lab.textContent = c(p.s) + '–' + c(p.e) + (stale ? ' !' : ''); }
       r.title = t('plan_region_tip', { os: fmtTime(ev.liveStart), oe: fmtTime(ev.liveEnd), ps: fmtTime(p.s), pe: fmtTime(p.e) }) + (stale ? ' ' + t('plan_stale_tip') : '');
     };
     const lab = document.createElement('span'); lab.className = 'plan-label'; r.appendChild(lab);
@@ -3432,7 +3454,7 @@ function addPlanLayer(track, room, day) {
       const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); savePlans(); renderRooms(); };
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
     });
-    paint(); track.appendChild(r);
+    place(r, ev); paint(); track.appendChild(r);
   });
 }
 function planRunSheetHtml(date, roomName, ev) {
@@ -3649,7 +3671,8 @@ function renderRooms() {
       });
     });
 
-    addPlanLayer(track, room, day);
+    addPlanLayer(track, room, day, rowCounts.live > 1
+      ? new Map(bandItems.live.map(i => [i.ev, { top: laneTop.live + i.row * ROW_PITCH, height: ROW_H }])) : null);
     row.appendChild(track);
     roomRowsEl.appendChild(row);
   });
