@@ -93,6 +93,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--month", required=True, help="Month to snapshot, YYYY-MM")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--keep-football", action="store_true",
+                    help="Leave the archived month's football events in live Compass (the snapshot still gets the whole month)")
     args = ap.parse_args()
 
     y, mo = map(int, args.month.split("-"))
@@ -105,6 +107,15 @@ def main():
 
     snap_days = [d for d in data["days"] if d["date"] < cutoff]
     keep_days = [d for d in data["days"] if d["date"] >= cutoff]
+    kept_old = []
+    if args.keep_football:
+        for d in snap_days:
+            rooms = [dict(r, events=[e for e in r["events"] if e.get("eventCategory") == "football"]) for r in d["rooms"]]
+            rooms = [r for r in rooms if r["events"]]
+            if rooms:
+                kept_old.append(dict(d, rooms=rooms))
+        keep_days = kept_old + keep_days
+    kept_groups = groups_present(kept_old)
     if not snap_days:
         sys.exit(f"Nothing dated before {cutoff} in the live file -- nothing to archive.")
     snap_path = os.path.join(ARCHIVE_DIR, f"Compass_{args.month}.html")
@@ -129,7 +140,7 @@ def main():
     # ---------- live data ----------
     live = copy.deepcopy(data)
     live["days"] = keep_days
-    live["amenities"] = [a for a in data.get("amenities", []) if a["date"] >= cutoff]
+    live["amenities"] = [a for a in data.get("amenities", []) if a["date"] >= cutoff or a.get("group") in kept_groups]
     live["crossGroupConflicts"] = [c for c in data.get("crossGroupConflicts", []) if c["date"] >= cutoff]
     lg = groups_present(keep_days)
     live["groups"] = [g for g in data["groups"] if g["name"] in lg]
