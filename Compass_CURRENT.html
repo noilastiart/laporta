@@ -1187,6 +1187,11 @@
   .month-cell-group.is-setup .month-cell-count { opacity: .75; }
   .month-setup-tag { font-size: 8.5px; letter-spacing: .6px; line-height: 1.3; border: 1px dashed var(--text-dim); color: var(--text-dim); border-radius: 3px; padding: 0 3px; flex: none; }
 
+  /* Tentative (no BEO yet): black and white, dashed outline, no group color or headcount */
+  .month-cell-tent { font-size: 11px; line-height: 1.3; color: var(--text); border: 1px dashed var(--text-dim); border-radius: 4px; padding: 1px 5px; margin-top: 3px; overflow-wrap: anywhere; }
+  .month-tent-key { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); margin: -4px 0 10px; }
+  .month-tent-key .month-cell-tent { margin: 0; }
+
   /* Inline "what changed in this revision" marker -- bold plus a soft amber
      wash, so it reads on both the dark tooltip and the white run sheet, and
      still shows as bold if a printer drops background colors. */
@@ -1268,6 +1273,8 @@
        intentionally, so groups stay distinguishable on paper. */
     .month-view-header { color: #141a21; }
     .month-nav { display: none; }
+    .month-cell-tent { color: #111; border-color: #555; }
+    .month-tent-key { color: #444; }
     .month-weekday { color: #666; }
     .month-cell { background: #fff; border: 1px solid #a8b8c5; }
     .month-cell.empty-cell { background: transparent; border-color: transparent; }
@@ -2008,6 +2015,8 @@ const I18N = {
     note_cleared: "Cleared.",
     month_view_btn: "Month View",
     month_setup_tag: "SETUP",
+    month_tent_tag: "Dashed",
+    month_tent_key: "on the calendar, no BEO yet",
     month_setup_title: "Setup day: nothing live for this group today",
     day_view_btn: "Day View",
     all_notes_btn: "All Notes",
@@ -2128,6 +2137,8 @@ const I18N = {
     note_cleared: "Borrado.",
     month_view_btn: "Vista mensual",
     month_setup_tag: "MONTAJE",
+    month_tent_tag: "Punteado",
+    month_tent_key: "en el calendario, aún sin BEO",
     month_setup_title: "Día de montaje: este grupo no tiene nada en vivo hoy",
     day_view_btn: "Vista diaria",
     all_notes_btn: "Todas las notas",
@@ -2917,6 +2928,12 @@ function renderDayTabs() {
   });
 }
 
+// --- Tentative bookings (sales calendar, no BEO yet) -------------------
+// Month View only, drawn black and white. Delete a date/name here once its BEO is built into DATA
+// (an exact name match on the same day, ignoring the year and word order, also hides it).
+const TENTATIVE = {"2027-01-04":["MAPA 2027"],"2027-01-05":["MAPA 2027"],"2027-01-06":["MAPA 2027"],"2027-01-08":["MOSCYPAA 2027 Meeting"],"2027-01-09":["MOSCYPAA 2027 Meeting"],"2027-01-10":["MOSCYPAA 2027 Meeting","MAMP Board Meeting 2027"],"2027-01-15":["Visitation Academy Swim Team"],"2027-01-18":["Walmart Milestone Event"],"2027-01-19":["Walmart Milestone Event"],"2027-01-21":["MO DESE Leadership Academy 2027"],"2027-01-22":["MO DESE Leadership Academy 2027","MQHA Convention 2027"],"2027-01-23":["MQHA Convention 2027"],"2027-01-24":["MQHA Convention 2027"],"2027-01-25":["MFA Bookkeeper Training"],"2027-01-26":["MFA Bookkeeper Training","Columbia Value Diversity Celebration"],"2027-01-27":["MFA Bookkeeper Training","Columbia Value Diversity Celebration","MVMA 2027"],"2027-01-28":["MVMA 2027"],"2027-01-29":["MVMA 2027"],"2027-01-30":["MVMA 2027"],"2027-01-31":["MVMA 2027"],"2027-02-04":["Winter Fire School 2027"],"2027-02-05":["Winter Fire School 2027"],"2027-02-06":["Winter Fire School 2027"],"2027-02-09":["WIN for Columbia"],"2027-02-10":["MFA Applicator Training"],"2027-02-11":["MFA Applicator Training"],"2027-02-12":["Central MO Royal Weekend"],"2027-02-13":["Central MO Royal Weekend"],"2027-02-16":["MOREnet 2027"],"2027-02-17":["MOREnet 2027"],"2027-02-18":["MOREnet 2027"],"2027-02-20":["Winter Wedding Show 2027"],"2027-02-21":["Winter Wedding Show 2027"],"2027-02-22":["March AG Conference 2027"],"2027-02-23":["March AG Conference 2027"],"2027-02-24":["MAPA 2027"],"2027-02-25":["MAPA 2027"],"2027-02-26":["Whitetails Unlimited 2027"],"2027-02-27":["Whitetails Unlimited 2027"],"2027-03-01":["MO CASE 2027"],"2027-03-02":["MO CASE 2027"],"2027-03-03":["MO CASE 2027"],"2027-03-04":["MAMP 2027"],"2027-03-05":["MAMP 2027"],"2027-03-06":["MAMP 2027"],"2027-03-07":["MAMP 2027"],"2027-03-08":["Midwest TalkSecurity Symposium 2027"],"2027-03-09":["Midwest TalkSecurity Symposium 2027"],"2027-03-10":["MO Behavioral Health"],"2027-03-11":["MO Behavioral Health"],"2027-03-12":["MO Behavioral Health"],"2027-03-13":["CCFOA 2027"],"2027-03-14":["CCFOA 2027"],"2027-03-15":["CCFOA 2027"],"2027-03-16":["CCFOA 2027"],"2027-03-17":["CCFOA 2027"],"2027-03-18":["CCFOA 2027","CPS 43rd Anniversary","NextGen Dept. Conference"],"2027-03-19":["Grand Lodge of MO March meeting","CPS 43rd Anniversary","NextGen Dept. Conference","March Meeting"],"2027-03-21":["MAPP Conference 2027"],"2027-03-22":["MAPP Conference 2027"],"2027-03-23":["MAPP Conference 2027"],"2027-03-24":["MAIA 2027","MAPP Conference 2027"],"2027-03-25":["MAIA 2027","Valley Insurance Agency Alliance"],"2027-03-26":["MAIA 2027"],"2027-03-30":["Operations, Security & Technology Conference 2027"],"2027-03-31":["Operations, Security & Technology Conference 2027"]};
+const tentKey = s => s.toLowerCase().replace(/\b20\d\d\b/g, ' ').split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+
 // --- Monthly calendar view (v1) ---------------------------------------
 // Group name + Set headcount per day, one month at a time (arrows step
 // through the months that have data). Set is used rather than Gtd to stay consistent with the
@@ -2929,7 +2946,7 @@ let monthViewActive = false;
 const MONTH_VIEW_START = (DATA.days.find(d => d.date >= new Date().toLocaleDateString('en-CA')) || DATA.days[DATA.days.length - 1]).date;
 let monthViewYear = Number(MONTH_VIEW_START.slice(0, 4)), monthViewMonth = Number(MONTH_VIEW_START.slice(5, 7));
 function monthKeysWithData() {
-  return [...new Set((DATA.days || []).map(d => d.date.slice(0, 7)))].sort();
+  return [...new Set([...(DATA.days || []).map(d => d.date), ...Object.keys(TENTATIVE)].map(d => d.slice(0, 7)))].sort();
 }
 function renderMonthView() {
   const container = document.getElementById('monthViewContainer');
@@ -2968,7 +2985,7 @@ function renderMonthView() {
     byDate[day.date] = agg;
   });
 
-  let html = `<div class="month-view-header"><button class="month-nav" data-dir="-1"${hasPrev ? '' : ' disabled'} aria-label="Previous month">&#9664;</button><span>${MONTH_NAMES[month - 1]} ${year}</span><button class="month-nav" data-dir="1"${hasNext ? '' : ' disabled'} aria-label="Next month">&#9654;</button></div><div class="month-grid">`;
+  let html = `<div class="month-view-header"><button class="month-nav" data-dir="-1"${hasPrev ? '' : ' disabled'} aria-label="Previous month">&#9664;</button><span>${MONTH_NAMES[month - 1]} ${year}</span><button class="month-nav" data-dir="1"${hasNext ? '' : ' disabled'} aria-label="Next month">&#9654;</button></div>${Object.keys(TENTATIVE).some(k => k.startsWith(curKey)) ? `<div class="month-tent-key"><span class="month-cell-tent">${t('month_tent_tag')}</span>${t('month_tent_key')}</div>` : ''}<div class="month-grid">`;
   weekdayLabels.forEach(w => { html += `<div class="month-weekday">${w}</div>`; });
   for (let i = 0; i < firstWeekday; i++) html += `<div class="month-cell empty-cell"></div>`;
   for (let d = 1; d <= daysInMonth; d++) {
@@ -2981,6 +2998,11 @@ function renderMonthView() {
       const color = g ? g.color : '#647585';
       const so = agg[gname].setupOnly;
       cellBody += `<div class="month-cell-group${so ? ' is-setup' : ''}"${so ? ` title="${t('month_setup_title')}"` : ''}><span class="month-cell-dot" style="${so ? `background:transparent;box-shadow:inset 0 0 0 1.5px ${color}` : `background:${color}`}"></span><span class="month-cell-name">${gname}</span>${so ? `<span class="month-setup-tag">${t('month_setup_tag')}</span>` : ''}<span class="month-cell-count">${agg[gname].n}</span></div>`;
+    });
+    const confirmed = new Set(Object.keys(agg).map(tentKey));
+    (TENTATIVE[iso] || []).filter(n => !confirmed.has(tentKey(n))).forEach(n => {
+      const safe = n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      cellBody += `<div class="month-cell-tent" title="${safe}: ${t('month_tent_key')}">${safe}</div>`;
     });
     html += `<div class="month-cell${isToday ? ' is-today' : ''}"><div class="month-daynum">${d}</div>${cellBody}</div>`;
   }
